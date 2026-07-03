@@ -4,19 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Longbow — a Typing Defense Game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
 <style>
   html, body {
     margin: 0; height: 100%;
-    background: #141c26;
+    /* aged tooled-leather book cover the illuminated page rests on */
+    background:
+      radial-gradient(120% 120% at 50% 12%, #4a3722 0%, #34251531 42%, transparent 70%),
+      radial-gradient(140% 100% at 50% 100%, #241811 0%, #1a1109 70%),
+      #241812;
     display: flex; align-items: center; justify-content: center;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: 'EB Garamond', Georgia, 'Times New Roman', serif;
     overflow: hidden;
   }
   canvas {
     width: min(98vw, calc(96vh * 16 / 9));
     aspect-ratio: 16 / 9;
-    border-radius: 8px;
-    box-shadow: 0 14px 50px rgba(0,0,0,.55);
+    border-radius: 3px;
+    /* gilt-edged vellum leaf: warm inner glow + deep cast shadow onto the leather */
+    box-shadow:
+      0 0 0 2px #6b4f27,
+      0 0 0 5px #c8a23a,
+      0 0 0 7px #7a5a25,
+      0 22px 60px rgba(0,0,0,.62),
+      0 4px 14px rgba(0,0,0,.5);
   }
 </style>
 </head>
@@ -359,11 +372,26 @@ const BOW = { x: 108, y: 188 }; // archer's bow shoulder
 const STOP_X = TOWER.x + TOWER.w + 14;   // where enemies stop and knock
 const KNOCK_EVERY = 1.2;        // seconds between knocks
 
+/* ============================================================
+   Illuminated-manuscript palette — heraldic pigments & gold leaf.
+   Titles set in blackletter (UnifrakturMaguntia); body in EB Garamond.
+   ============================================================ */
+const INK = '#2a1c0e', INK_SOFT = 'rgba(42,28,14,0.55)';
+const GILT = '#c69a3a', GILT_HI = '#efcf7a', GILT_DK = '#8f6a1f';
+const VERMILION = '#a3301d', AZURE = '#274a90', VERDIGRIS = '#5f7a52';
+const PARCH = '#ece0c0', PARCH_HI = '#f5ecd2', PARCH_DK = '#d6c398';
+const DISPLAY = "'UnifrakturMaguntia', 'EB Garamond', Georgia";
+function giltFill(x0, y0, x1, y1) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, GILT_HI); g.addColorStop(0.5, GILT);
+  g.addColorStop(1, GILT_DK); return g;
+}
+
 const TIERS = [
-  { name: 'Cotton',     hits: 1, speed: 62, dmg: 3, score: 10, body: '#e9decb', trim: '#b3a173', helm: '#c9bd9d' },
-  { name: 'Leather',    hits: 2, speed: 52, dmg: 4, score: 20, body: '#8a5a2b', trim: '#5d3a18', helm: '#6f4720' },
-  { name: 'Chain Mail', hits: 3, speed: 44, dmg: 5, score: 30, body: '#8f9aa8', trim: '#69737f', helm: '#7c8794' },
-  { name: 'Plate',      hits: 4, speed: 36, dmg: 6, score: 40, body: '#d4dce7', trim: '#8b97a8', helm: '#b9c4d2' },
+  { name: 'Cotton',     hits: 1, speed: 62, dmg: 3, score: 10, body: '#e7d9b8', trim: '#7c5e33', helm: '#cdba8e' },
+  { name: 'Leather',    hits: 2, speed: 52, dmg: 4, score: 20, body: '#9c6528', trim: '#4d2f13', helm: '#7a4e1f' },
+  { name: 'Chain Mail', hits: 3, speed: 44, dmg: 5, score: 30, body: '#8b96a4', trim: '#3f4b3c', helm: '#727d8a' },
+  { name: 'Plate',      hits: 4, speed: 36, dmg: 6, score: 40, body: '#d7dce2', trim: '#5b5140', helm: '#bcc3cc' },
 ];
 
 /* ============================================================
@@ -929,46 +957,92 @@ function rr(x, y, w, h, r) {
   ctx.closePath();
 }
 
+// deterministic foxing/age spots so the vellum doesn't shimmer
+const FOX = [];
+(function () {
+  let s = 1337;
+  const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+  for (let i = 0; i < 34; i++) FOX.push({ x: rnd() * W, y: rnd() * H, r: 6 + rnd() * 26, a: 0.03 + rnd() * 0.05 });
+})();
+
 function drawBackground() {
-  const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
-  sky.addColorStop(0, '#9fcdec');
-  sky.addColorStop(1, '#e9f4fb');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, GROUND);
+  // vellum ground tone across the whole leaf
+  const page = ctx.createLinearGradient(0, 0, 0, H);
+  page.addColorStop(0, '#f2e8cc');
+  page.addColorStop(0.55, '#ece0bf');
+  page.addColorStop(1, '#e3d4ac');
+  ctx.fillStyle = page;
+  ctx.fillRect(0, 0, W, H);
 
-  // sun
-  ctx.fillStyle = 'rgba(255,241,181,0.9)';
-  ctx.beginPath(); ctx.arc(830, 74, 34, 0, 7); ctx.fill();
-
-  // drifting clouds
-  const t = performance.now() / 1000;
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  for (let i = 0; i < 3; i++) {
-    const cx = ((t * (8 + i * 4) + i * 340) % (W + 220)) - 110;
-    const cy = 60 + i * 42;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, 46, 14, 0, 0, 7);
-    ctx.ellipse(cx + 30, cy - 8, 30, 12, 0, 0, 7);
-    ctx.ellipse(cx - 28, cy - 5, 26, 10, 0, 0, 7);
-    ctx.fill();
+  // foxing — faint age spots in warm umber
+  for (const f of FOX) {
+    ctx.fillStyle = 'rgba(120,86,40,' + f.a + ')';
+    ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill();
   }
 
-  // far hills
-  ctx.fillStyle = '#b9d3a0';
-  ctx.beginPath(); ctx.ellipse(240, GROUND + 30, 380, 90, 0, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = '#a5c78c';
-  ctx.beginPath(); ctx.ellipse(760, GROUND + 40, 420, 110, 0, Math.PI, 0); ctx.fill();
+  // gold-leaf sun, ink-ringed, with radiating rays (heraldic "sun in splendour")
+  const sx = 828, sy = 78;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(150,110,30,0.5)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(sx + Math.cos(a) * 40, sy + Math.sin(a) * 40);
+    ctx.lineTo(sx + Math.cos(a) * (i % 2 ? 56 : 50), sy + Math.sin(a) * (i % 2 ? 56 : 50));
+    ctx.stroke();
+  }
+  const gl = ctx.createRadialGradient(sx - 8, sy - 8, 4, sx, sy, 34);
+  gl.addColorStop(0, GILT_HI); gl.addColorStop(0.7, GILT); gl.addColorStop(1, GILT_DK);
+  ctx.fillStyle = gl;
+  ctx.beginPath(); ctx.arc(sx, sy, 34, 0, 7); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(sx, sy, 34, 0, 7); ctx.stroke();
+  ctx.restore();
 
-  // ground
-  ctx.fillStyle = '#7fb069';
+  // scrollwork clouds — thin ink outline, cream fill, drifting
+  const t = performance.now() / 1000;
+  for (let i = 0; i < 3; i++) {
+    const cx = ((t * (7 + i * 3) + i * 340) % (W + 240)) - 120;
+    const cy = 66 + i * 40;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 44, 13, 0, 0, 7);
+    ctx.ellipse(cx + 30, cy - 8, 28, 11, 0, 0, 7);
+    ctx.ellipse(cx - 28, cy - 5, 24, 9, 0, 0, 7);
+    ctx.fillStyle = 'rgba(250,244,226,0.72)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120,92,50,0.4)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // ink-outlined rolling hills in verdigris pigment, with hatch shading
+  function hill(cy, ry, fill, dark) {
+    ctx.fillStyle = fill;
+    ctx.beginPath(); ctx.ellipse(W * 0.28, cy, 400, ry, 0, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(W * 0.8, cy + 12, 440, ry + 18, 0, Math.PI, 0); ctx.fill();
+    ctx.strokeStyle = dark; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(W * 0.28, cy, 400, ry, 0, Math.PI, 0); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(W * 0.8, cy + 12, 440, ry + 18, 0, Math.PI, 0); ctx.stroke();
+  }
+  hill(GROUND + 26, 84, '#8ba36f', 'rgba(60,74,44,0.55)');
+  hill(GROUND + 40, 104, '#6f8a56', 'rgba(52,64,38,0.6)');
+
+  // ground band — warm sward with an ink horizon rule and hatch tufts
+  ctx.fillStyle = '#7d9457';
   ctx.fillRect(0, GROUND, W, H - GROUND);
-  ctx.fillStyle = '#6d9c59';
-  ctx.fillRect(0, GROUND, W, 5);
-  ctx.strokeStyle = '#6d9c59';
-  ctx.lineWidth = 1.5;
-  for (let i = 0; i < 30; i++) {
-    const gx = (i * 137 + 40) % W, gy = GROUND + 14 + (i * 53) % 40;
-    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx - 3, gy - 7); ctx.moveTo(gx, gy); ctx.lineTo(gx + 3, gy - 6); ctx.stroke();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, GROUND); ctx.lineTo(W, GROUND); ctx.stroke();
+  ctx.strokeStyle = 'rgba(48,60,34,0.5)';
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 34; i++) {
+    const gx = (i * 137 + 40) % W, gy = GROUND + 16 + (i * 53) % 40;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy); ctx.lineTo(gx - 3, gy - 8);
+    ctx.moveTo(gx, gy); ctx.lineTo(gx, gy - 10);
+    ctx.moveTo(gx, gy); ctx.lineTo(gx + 3, gy - 8);
+    ctx.stroke();
   }
 }
 
@@ -1010,9 +1084,9 @@ function drawFrenchBanner() {
 function drawTower() {
   const { x, w, top } = TOWER;
   // body
-  ctx.fillStyle = '#aca795';
+  ctx.fillStyle = '#c2b18d';
   ctx.fillRect(x, top, w, GROUND - top);
-  ctx.strokeStyle = '#7c7867';
+  ctx.strokeStyle = INK;
   ctx.lineWidth = 2;
   ctx.strokeRect(x, top, w, GROUND - top);
   // mortar lines
@@ -1026,8 +1100,8 @@ function drawTower() {
     }
   }
   // crenellations
-  ctx.fillStyle = '#aca795';
-  ctx.strokeStyle = '#7c7867';
+  ctx.fillStyle = '#c2b18d';
+  ctx.strokeStyle = INK;
   for (let i = 0; i < 4; i++) {
     const mx = x - 2 + i * (w + 4 - 18) / 3;
     ctx.fillRect(mx, top - 16, 18, 16);
@@ -1091,7 +1165,7 @@ function drawTower() {
   ctx.fillStyle = frac > 0.5 ? '#5cab5c' : frac > 0.25 ? '#d9a441' : '#c0503f';
   if (frac > 0) { rr(bx + 1.5, by + 1.5, Math.max(4, (bw - 3) * frac), 9, 4.5); ctx.fill(); }
   ctx.fillStyle = '#2e2a22';
-  ctx.font = 'bold 11px Georgia';
+  ctx.font = 'bold 11px "EB Garamond", Georgia';
   ctx.textAlign = 'left';
   ctx.fillText('TOWER  ' + towerHP + ' / ' + towerMaxHP(), bx + 2, by - 4);
   ctx.textAlign = 'center';
@@ -1304,28 +1378,32 @@ function drawWordPanel() {
   const jitter = wordShake > 0 ? Math.sin(wordShake * 60) * 5 : 0;
   const cx = W / 2 + jitter;
 
-  ctx.font = 'bold 38px Georgia';
+  ctx.font = 'bold 38px "EB Garamond", Georgia';
   const widths = [];
   let total = 0;
   for (const ch of word) { const w = ctx.measureText(ch).width + 4; widths.push(w); total += w; }
   const extra = input.slice(word.length);
   const panelW = Math.max(total + 70, 260);
 
-  // panel
+  // cartouche
   ctx.save();
-  ctx.fillStyle = 'rgba(246,238,219,0.94)';
-  ctx.strokeStyle = ready ? '#c9a227' : '#8a7a55';
-  ctx.lineWidth = ready ? 3.5 : 2;
-  if (ready) { ctx.shadowColor = 'rgba(201,162,39,0.8)'; ctx.shadowBlur = 14; }
-  rr(cx - panelW / 2, 26, panelW, 62, 10);
-  ctx.fill(); ctx.stroke();
+  const bx = cx - panelW / 2, by = 24, bh = 64;
+  ctx.fillStyle = 'rgba(244,235,210,0.96)';
+  if (ready) { ctx.shadowColor = 'rgba(201,162,39,0.85)'; ctx.shadowBlur = 16; }
+  rr(bx, by, panelW, bh, 8); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = INK; ctx.lineWidth = 2;
+  rr(bx, by, panelW, bh, 8); ctx.stroke();
+  ctx.strokeStyle = ready ? giltFill(bx, by, bx + panelW, by + bh) : 'rgba(140,110,50,0.7)';
+  ctx.lineWidth = ready ? 3 : 1.6;
+  rr(bx + 5, by + 5, panelW - 10, bh - 10, 5); ctx.stroke();
   ctx.restore();
 
   // letters, colored by typing state
   let x = cx - total / 2;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.font = 'bold 38px Georgia';
+  ctx.font = 'bold 38px "EB Garamond", Georgia';
   for (let i = 0; i < word.length; i++) {
     if (i < input.length) ctx.fillStyle = input[i] === word[i] ? '#2e7d32' : '#c0392b';
     else ctx.fillStyle = '#3d3629';
@@ -1338,12 +1416,12 @@ function drawWordPanel() {
   }
   if (extra) {
     ctx.fillStyle = '#c0392b';
-    ctx.font = 'bold 24px Georgia';
+    ctx.font = 'bold 24px "EB Garamond", Georgia';
     ctx.fillText(extra, x + 4, 60);
   }
 
   ctx.textAlign = 'center';
-  ctx.font = 'italic 15px Georgia';
+  ctx.font = 'italic 15px "EB Garamond", Georgia';
   if (ready) {
     const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 160);
     ctx.fillStyle = 'rgba(140,100,20,' + pulse.toFixed(2) + ')';
@@ -1358,19 +1436,19 @@ function drawWordPanel() {
 function drawHUD() {
   ctx.textAlign = 'right';
   ctx.fillStyle = '#2e2a22';
-  ctx.font = 'bold 18px Georgia';
+  ctx.font = 'bold 18px "EB Garamond", Georgia';
   ctx.fillText('Score ' + score, W - 20, 34);
   ctx.fillStyle = '#7a5c14';
-  ctx.font = 'bold 16px Georgia';
+  ctx.font = 'bold 16px "EB Garamond", Georgia';
   ctx.fillText('Gold ' + campaign.gold, W - 20, 56);
   ctx.fillStyle = '#2e2a22';
-  ctx.font = '14px Georgia';
+  ctx.font = '14px "EB Garamond", Georgia';
   ctx.fillText('Level ' + currentLevel + ' · Tier ' + tierOf(currentLevel), W - 20, 76);
   ctx.fillText('Foes left ' + remainingFoes() + '   ·   Kills ' + kills, W - 20, 94);
 
   ctx.textAlign = 'left';
   ctx.fillStyle = 'rgba(46,42,34,0.55)';
-  ctx.font = '11px Georgia';
+  ctx.font = '11px "EB Garamond", Georgia';
   ctx.fillText('seed ' + seed, 12, H - 10);
   ctx.textAlign = 'center';
 }
@@ -1380,7 +1458,7 @@ function drawBossBar() {
   if (!b) return;
   const bw = 320, bx = W / 2 - bw / 2, by = 140;
   ctx.textAlign = 'center';
-  ctx.font = 'bold 15px Georgia';
+  ctx.font = 'bold 15px "EB Garamond", Georgia';
   ctx.fillStyle = '#7a1420';
   ctx.fillText(b.name, W / 2, by - 6);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
@@ -1396,7 +1474,7 @@ function drawBanner() {
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.fillStyle = 'rgba(40,34,24,0.82)';
-  ctx.font = 'bold 26px Georgia';
+  ctx.font = 'bold 26px "EB Garamond", Georgia';
   const tw = ctx.measureText(bannerText).width;
   rr(W / 2 - tw / 2 - 24, 160, tw + 48, 46, 10);
   ctx.fill();
@@ -1407,7 +1485,7 @@ function drawBanner() {
 }
 
 function drawLegend(y) {
-  ctx.font = '14px Georgia';
+  ctx.font = '14px "EB Garamond", Georgia';
   ctx.textAlign = 'center';
   const spacing = 158;
   let x = W / 2 - spacing * 1.5;
@@ -1417,34 +1495,56 @@ function drawLegend(y) {
     ctx.strokeStyle = T.trim;
     ctx.lineWidth = 1.6;
     rr(x - 8, y - 20, 16, 22, 4); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#f3e9c9';
+    ctx.fillStyle = '#33240f';
     ctx.fillText(T.name, x, y + 22);
-    ctx.fillStyle = 'rgba(243,233,201,0.7)';
+    ctx.fillStyle = 'rgba(70,52,26,0.7)';
     ctx.fillText(T.hits + (T.hits === 1 ? ' hit' : ' hits'), x, y + 40);
     x += spacing;
   }
 }
 
 function drawOverlay(title, lines, footer) {
-  ctx.fillStyle = 'rgba(20,24,32,0.78)';
+  // dim the field, then lay a fresh vellum leaf over it
+  ctx.fillStyle = 'rgba(30,20,10,0.55)';
   ctx.fillRect(0, 0, W, H);
+  const px = 40, py = 28, pw = W - 80, ph = H - 56;
+  const pg = ctx.createLinearGradient(0, py, 0, py + ph);
+  pg.addColorStop(0, PARCH_HI); pg.addColorStop(1, PARCH_DK);
+  ctx.fillStyle = pg;
+  rr(px, py, pw, ph, 6); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2;
+  rr(px, py, pw, ph, 6); ctx.stroke();
+  ctx.strokeStyle = giltFill(px, py, px + pw, py + ph); ctx.lineWidth = 3;
+  rr(px + 6, py + 6, pw - 12, ph - 12, 4); ctx.stroke();
+
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#f3e9c9';
-  ctx.font = 'bold 54px Georgia';
-  ctx.fillText(title, W / 2, 130);
-  ctx.font = '18px Georgia';
-  let y = 175;
+  // blackletter title in gold leaf with an ink shadow
+  ctx.font = '72px ' + DISPLAY;
+  ctx.fillStyle = 'rgba(40,26,12,0.35)';
+  ctx.fillText(title, W / 2 + 2, 122);
+  ctx.fillStyle = giltFill(W / 2 - 180, 70, W / 2 + 180, 130);
+  ctx.fillText(title, W / 2, 120);
+  ctx.strokeStyle = 'rgba(60,40,14,0.7)'; ctx.lineWidth = 1;
+  ctx.strokeText(title, W / 2, 120);
+  // gilt rule beneath the title
+  ctx.strokeStyle = giltFill(W / 2 - 150, 0, W / 2 + 150, 0); ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(W / 2 - 150, 140); ctx.lineTo(W / 2 + 150, 140); ctx.stroke();
+
+  ctx.fillStyle = '#3a2a16';
+  ctx.font = '18px "EB Garamond", Georgia';
+  let y = 178;
   for (const ln of lines) { ctx.fillText(ln, W / 2, y); y += 28; }
+
   const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 300);
-  ctx.fillStyle = 'rgba(243,233,201,' + pulse.toFixed(2) + ')';
-  ctx.font = 'bold 22px Georgia';
-  ctx.fillText(footer, W / 2, H - 60);
+  ctx.fillStyle = 'rgba(' + [163, 48, 29].join(',') + ',' + pulse.toFixed(2) + ')';
+  ctx.font = 'bold 22px "EB Garamond", Georgia';
+  ctx.fillText(footer, W / 2, H - 58);
 }
 
 function drawShopRow(y, key, rank, max, cost, desc) {
   const px = W / 2 - 300;
   ctx.textAlign = 'left';
-  ctx.font = 'bold 22px Georgia';
+  ctx.font = 'bold 22px "EB Garamond", Georgia';
   let x = px + 36;
   const isPrefix = shopInput.length > 0 && key.startsWith(shopInput);
   for (let i = 0; i < key.length; i++) {
@@ -1459,44 +1559,50 @@ function drawShopRow(y, key, rank, max, cost, desc) {
     }
   }
   ctx.textAlign = 'right';
-  ctx.font = 'bold 17px Georgia';
+  ctx.font = 'bold 17px "EB Garamond", Georgia';
   if (cost === null) { ctx.fillStyle = 'rgba(61,54,41,0.5)'; ctx.fillText('MAX', W / 2 + 264, y); }
   else if (cost === 0) { ctx.fillStyle = '#2e7d32'; ctx.fillText('—', W / 2 + 264, y); }
   else { ctx.fillStyle = campaign.gold >= cost ? '#7a5c14' : '#b03a2e'; ctx.fillText(cost + 'g', W / 2 + 264, y); }
   ctx.textAlign = 'left';
-  ctx.font = 'italic 12.5px Georgia';
+  ctx.font = 'italic 12.5px "EB Garamond", Georgia';
   ctx.fillStyle = 'rgba(61,54,41,0.75)';
   ctx.fillText(desc, px + 36, y + 17);
 }
 
 function drawShop() {
-  ctx.fillStyle = 'rgba(20,24,32,0.72)';
+  ctx.fillStyle = 'rgba(30,20,10,0.6)';
   ctx.fillRect(0, 0, W, H);
   const px = W / 2 - 300, pw = 600, py = 40, ph = 440;
-  ctx.fillStyle = 'rgba(246,238,219,0.97)';
-  ctx.strokeStyle = '#8a7a55';
-  ctx.lineWidth = 2.5;
-  rr(px, py, pw, ph, 12); ctx.fill(); ctx.stroke();
+  const pg = ctx.createLinearGradient(0, py, 0, py + ph);
+  pg.addColorStop(0, PARCH_HI); pg.addColorStop(1, PARCH_DK);
+  ctx.fillStyle = pg;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  rr(px, py, pw, ph, 8); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = giltFill(px, py, px + pw, py + ph); ctx.lineWidth = 3;
+  rr(px + 6, py + 6, pw - 12, ph - 12, 5); ctx.stroke();
 
   ctx.textAlign = 'center';
   let y = py + 34;
   if (ceremony) {
     ctx.fillStyle = '#7a1420';
-    ctx.font = 'bold 21px Georgia';
+    ctx.font = 'bold 21px "EB Garamond", Georgia';
     ctx.fillText('Tier ' + ceremony.tier + ' cleared — ' + ceremony.name + ' is broken', W / 2, y); y += 21;
     ctx.fillStyle = 'rgba(61,54,41,0.8)';
-    ctx.font = 'italic 13px Georgia';
+    ctx.font = 'italic 13px "EB Garamond", Georgia';
     ctx.fillText('level pace ' + ceremony.wpm + ' WPM · accuracy ' + ceremony.acc + '%', W / 2, y); y += 24;
   } else {
-    ctx.fillStyle = '#3d3629';
-    ctx.font = 'bold 24px Georgia';
-    ctx.fillText('THE ARMORY', W / 2, y); y += 22;
-    ctx.font = 'italic 13px Georgia';
+    ctx.fillStyle = giltFill(W / 2 - 120, py + 8, W / 2 + 120, py + 40);
+    ctx.font = '38px ' + DISPLAY;
+    ctx.fillText('The Armory', W / 2, y + 6); y += 22;
+    ctx.strokeStyle = giltFill(W / 2 - 90, 0, W / 2 + 90, 0); ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(W / 2 - 90, y - 8); ctx.lineTo(W / 2 + 90, y - 8); ctx.stroke();
+    ctx.font = 'italic 13px "EB Garamond", Georgia';
     ctx.fillStyle = 'rgba(61,54,41,0.8)';
     if (clearedInfo) ctx.fillText('Level ' + clearedInfo.level + ' cleared · +' + clearedInfo.bonus + 'g' + (clearedInfo.kicker ? '  ·  precision bonus +' + clearedInfo.kicker + 'g' : ''), W / 2, y);
     y += 24;
   }
-  ctx.font = 'bold 16px Georgia';
+  ctx.font = 'bold 16px "EB Garamond", Georgia';
   ctx.fillStyle = '#3d3629';
   ctx.fillText('Gold ' + campaign.gold + '      ·      Tower ' + towerHP + ' / ' + towerMaxHP(), W / 2, y);
   y += 38;
@@ -1519,7 +1625,7 @@ function drawShop() {
   y += 40;
 
   ctx.textAlign = 'center';
-  ctx.font = 'italic 14px Georgia';
+  ctx.font = 'italic 14px "EB Garamond", Georgia';
   const jit = wordShake > 0 ? Math.sin(wordShake * 60) * 4 : 0;
   if (shopMsg) { ctx.fillStyle = '#b03a2e'; ctx.fillText(shopMsg, W / 2 + jit, y); }
   else { ctx.fillStyle = 'rgba(61,54,41,0.7)'; ctx.fillText('type a ware, then press SPACE', W / 2 + jit, y); }
@@ -1528,9 +1634,39 @@ function drawShop() {
 function drawMenuEcho() {
   if (!menuInput) return;
   ctx.textAlign = 'center';
-  ctx.font = 'bold 20px Georgia';
-  ctx.fillStyle = '#7fd18a';
-  ctx.fillText('> ' + menuInput, W / 2, H - 28);
+  ctx.font = 'italic 20px "EB Garamond", Georgia';
+  ctx.fillStyle = '#2e6b3a';
+  ctx.fillText('❦ ' + menuInput, W / 2, H - 26);
+}
+
+function drawPageBorder() {
+  // foxed-edge vignette so the leaf darkens toward its margins
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, H * 0.86);
+  v.addColorStop(0, 'rgba(60,40,16,0)');
+  v.addColorStop(1, 'rgba(44,28,10,0.30)');
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, W, H);
+
+  // illuminated margin — ink rule / gilt band / hairline
+  const m = 13;
+  ctx.strokeStyle = INK; ctx.lineWidth = 2;
+  ctx.strokeRect(m, m, W - 2 * m, H - 2 * m);
+  ctx.strokeStyle = giltFill(0, 0, W, H); ctx.lineWidth = 4;
+  ctx.strokeRect(m + 5, m + 5, W - 2 * m - 10, H - 2 * m - 10);
+  ctx.strokeStyle = 'rgba(42,28,14,0.7)'; ctx.lineWidth = 1;
+  ctx.strokeRect(m + 9, m + 9, W - 2 * m - 18, H - 2 * m - 18);
+
+  // gilt corner lozenges
+  const cs = [[m + 5, m + 5], [W - m - 5, m + 5], [m + 5, H - m - 5], [W - m - 5, H - m - 5]];
+  for (const c of cs) {
+    ctx.save();
+    ctx.translate(c[0], c[1]); ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = giltFill(-7, -7, 7, 7);
+    ctx.fillRect(-6, -6, 12, 12);
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
+    ctx.strokeRect(-6, -6, 12, 12);
+    ctx.restore();
+  }
 }
 
 function draw() {
@@ -1559,7 +1695,7 @@ function draw() {
     drawHUD();
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(40,34,24,0.85)';
-    ctx.font = 'bold 30px Georgia';
+    ctx.font = 'bold 30px "EB Garamond", Georgia';
     ctx.fillText('Level ' + (clearedInfo ? clearedInfo.level : currentLevel) + ' cleared!', W / 2, 200);
   }
   ctx.restore();
@@ -1611,6 +1747,8 @@ function draw() {
       'seed ' + seed,
     ], 'press ENTER — the Endless March');
   }
+
+  drawPageBorder();
 }
 
 /* ============================================================
